@@ -66,7 +66,7 @@ app.post('/api/init-webrtc', async (req, res) => {
     }
 
     // Optional custom server URL
-    const serverUrl = process.env.ROBOFLOW_SERVER_URL;
+    const serverUrl = process.env.ROBOFLOW_SERVER_URL || "http://localhost:9001";
 
     console.log('[Server] Initializing WebRTC worker...');
 
@@ -91,17 +91,12 @@ app.post('/api/init-webrtc', async (req, res) => {
         dataOutputNames: wrtcParams.dataOutputNames,
         workflowParameters: wrtcParams.workflowParameters,
         threadPoolWorkers: wrtcParams.threadPoolWorkers,
-        processingTimeout: wrtcParams.processingTimeout,
-        requestedPlan: wrtcParams.requestedPlan,
-        requestedRegion: wrtcParams.requestedRegion,
         iceServers: wrtcParams.iceServers
       }
     });
 
     console.log('[Server] WebRTC worker initialized:', {
       pipelineId: answer?.context?.pipeline_id,
-      region: wrtcParams.requestedRegion,
-      plan: wrtcParams.requestedPlan
     });
 
     // Return answer to frontend
@@ -148,7 +143,7 @@ app.get('/api/turn-config', async (req, res) => {
       return res.json({ iceServers: [] });
     }
 
-    const serverUrl = process.env.ROBOFLOW_SERVER_URL;
+    const serverUrl = process.env.ROBOFLOW_SERVER_URL || "http://localhost:9001";
 
     const client = InferenceHTTPClient.init({
       apiKey,

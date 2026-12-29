@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Roboflow WebRTC - Secure Streaming</title>
+    <title>Self-hosted WebRTC</title>
     <style>
         :root { 
             color-scheme: light dark;
@@ -383,7 +383,7 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>Roboflow WebRTC - Secure Streaming</h1>
+            <h1>Self-hosted WebRTC</h1>
         </div>
 
         <div class="main-layout">
@@ -411,10 +411,10 @@
                     <div class="security-badge">
                         🔒 Secure Mode
                     </div>
-                    <h3>Production-Ready WebRTC Streaming</h3>
+                    <h3>Self-hosted video preview</h3>
                     <p>
                         This example uses <code>connectors.withProxyUrl()</code> to keep your API key secure on the backend.
-                        The frontend never sees your API key - all communication with Roboflow is proxied through your Express server.
+                        The Express backend keeps your API key and forwards the offer to your Inference Server.
                     </p>
                     <ul style="margin: 8px 0;">
                         <li>✅ API key stays on server</li>
@@ -490,42 +490,6 @@
                             </div>
                         </div>
 
-                    </div>
-                </div>
-
-                <!-- Stream Settings Panel -->
-                <div class="config-panel open" id="streamPanel">
-                    <div class="config-header" onclick="document.getElementById('streamPanel').classList.toggle('open')">
-                        <span>🌐 Stream Settings</span>
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                            <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
-                        </svg>
-                    </div>
-                    <div class="config-body">
-                        <div class="config-section-title">Server</div>
-                        <div class="config-grid">
-                            <div class="config-field full-width">
-                                <label for="requestedRegion">Region</label>
-                                <select id="requestedRegion">
-                                    <option value="us">US</option>
-                                    <option value="eu">EU</option>
-                                    <option value="ap">AP</option>
-                                </select>
-                            </div>
-                            <div class="config-field full-width">
-                                <label for="requestedPlan">Plan</label>
-                                <select id="requestedPlan">
-                                    <option value="webrtc-gpu-small">GPU Small</option>
-                                </select>
-                            </div>
-                            <div class="config-field full-width">
-                                <label for="processingTimeout">Timeout</label>
-                                <select id="processingTimeout">
-                                    <option value="600">10 minutes</option>
-                                    <option value="3600">60 minutes</option>
-                                </select>
-                            </div>
-                        </div>
                     </div>
                 </div>
 

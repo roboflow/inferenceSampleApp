@@ -32,13 +32,6 @@ const exampleInputs = {
   streamOutput: document.getElementById("exampleStreamOutput")
 };
 
-// Config inputs - Server settings
-const serverInputs = {
-  requestedRegion: document.getElementById("requestedRegion"),
-  requestedPlan: document.getElementById("requestedPlan"),
-  processingTimeout: document.getElementById("processingTimeout")
-};
-
 // Tab elements
 const tabBtns = document.querySelectorAll(".tab-btn");
 const tabContents = document.querySelectorAll(".tab-content");
@@ -61,21 +54,9 @@ let activeConnection = null;
 let cameraCapabilities = null;
 
 /**
- * Get server configuration
- */
-function getServerConfig() {
-  return {
-    requestedRegion: serverInputs.requestedRegion?.value || "us",
-    requestedPlan: serverInputs.requestedPlan?.value || "webrtc-gpu-small",
-    processingTimeout: parseInt(serverInputs.processingTimeout?.value) || 600
-  };
-}
-
-/**
  * Get current workflow configuration based on selected mode
  */
 function getConfig() {
-  const serverConfig = getServerConfig();
   
   if (workflowMode === "example") {
     const streamOutput = exampleInputs.streamOutput?.value || "labels";
@@ -85,7 +66,6 @@ function getConfig() {
       imageInputName: "image",
       streamOutputNames: [streamOutput],
       dataOutputNames: ["count"],
-      ...serverConfig
     };
   } else {
     const workspaceName = configInputs.workspaceName?.value?.trim();
@@ -104,7 +84,6 @@ function getConfig() {
         .split(",").map(s => s.trim()).filter(Boolean),
       dataOutputNames: (configInputs.dataOutputNames?.value?.trim() || "predictions")
         .split(",").map(s => s.trim()).filter(Boolean),
-      ...serverConfig
     };
   }
 }
@@ -438,9 +417,6 @@ async function connectWebcamToRoboflowWebRTC(options = {}) {
     imageInputName: config.imageInputName,
     streamOutputNames: config.streamOutputNames,
     dataOutputNames: config.dataOutputNames,
-    requestedRegion: config.requestedRegion,
-    requestedPlan: config.requestedPlan,
-    processingTimeout: config.processingTimeout
   };
 
   const wrtcParams = config.mode === "example"

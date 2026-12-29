@@ -1,39 +1,16 @@
-# Roboflow inferencejs sample app (realtime video processing)
+# Self-hosted video with the Roboflow JavaScript SDK
 
-## Overview
+Run a webcam through a Workflow on your own Inference Server. For managed live cameras, use [Cloud Streaming](https://docs.roboflow.com/deployment/roboflow-cloud/cloud-streaming/quickstart). The former hosted Serverless Video Streaming API is deprecated.
 
-This is a sample application demonstrates how easy it is to integrate Roboflow's video capabilities in your own sloutions. 
+## Run locally
 
-It showcases how you can stream a video from your webcam through your custom computer vision workflows and display the result on your web application in realtime.
+1. [Start your Inference Server](https://docs.roboflow.com/deployment/self-hosted/inference-server) with WebRTC enabled.
+2. Copy `.env.example` to `.env` and set `ROBOFLOW_API_KEY`. The backend connects to `http://localhost:9001` unless you set `ROBOFLOW_SERVER_URL` to your own server.
+3. Run `npm ci && npm run dev` and open http://localhost:3000.
 
-## How to run
+The backend forwards the browser's offer to your server. Video travels over the peer connection. Keep the example local. Before deploying a proxy, require authentication and restrict permitted Workflows.
 
-* add your Roboflow API key to the `.env` file
-* Optional: change `ROBOFLOW_SERVER_URL` to a different server url
-* `npm ci && npm run dev`
-* Open http://localhost:3000
-
-
-## How to Integrate
-
-<div>
-  <a href="https://www.loom.com/share/48b7c442a69c49e081d0dbec49e1ab57">
-    <p>Video Streaming on the web with Roboflow - Watch Video</p>
-  </a>
-  <a href="https://www.loom.com/share/48b7c442a69c49e081d0dbec49e1ab57">
-    <img style="max-width:300px;" src="https://cdn.loom.com/sessions/thumbnails/48b7c442a69c49e081d0dbec49e1ab57-55cc349aea83cfd2-full-play.gif#t=0.1">
-  </a>
-</div>
-
-
-```
-Browser                    Your Server                 Roboflow API
-┌─────────┐               ┌──────────┐               ┌──────────┐
-│         │   WebRTC      │          │   WebRTC      │          │
-│ Client  │◄─────────────►│  Proxy   │◄─────────────►│ Serverless│
-│         │   Offer       │          │   + API Key   │          │
-└─────────┘               └──────────┘               └──────────┘
-```
+## Integrate the client
 
 ### 1. Install the client library
 
@@ -107,10 +84,11 @@ app.post('/api/init-webrtc', async (req, res) => {
 
   // Initialize client with your API key (stored securely on the server)
   const client = InferenceHTTPClient.init({
-    apiKey: process.env.ROBOFLOW_API_KEY
+    apiKey: process.env.ROBOFLOW_API_KEY,
+    serverUrl: process.env.ROBOFLOW_SERVER_URL || "http://localhost:9001"
   });
 
-  // Forward the request to Roboflow
+  // Forward the request to your Inference Server
   const answer = await client.initializeWebrtcWorker({
     offer,
     workflowSpec: wrtcParams.workflowSpec,
