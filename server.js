@@ -6,7 +6,7 @@
  */
 
 import express from 'express';
-import cors from 'cors';
+import { createServer } from 'node:http';
 import dotenv from 'dotenv';
 import { InferenceHTTPClient } from '@roboflow/inference-sdk';
 
@@ -14,11 +14,24 @@ import { InferenceHTTPClient } from '@roboflow/inference-sdk';
 dotenv.config();
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+export const server = createServer(app);
+const HOST = '127.0.0.1';
+const PORT = Number(process.env.PORT || 3000);
 const isDev = process.env.NODE_ENV !== 'production';
 
 // Middleware
-app.use(cors());
+// Check Host as well as Origin so a foreign hostname cannot rebind to loopback.
+app.use((req, res, next) => {
+  const origin = new URL(`http://${HOST}:${req.socket.localPort}`);
+  const site = req.get('Sec-Fetch-Site');
+  const supplied = req.get('Origin');
+  if (req.get('Host') !== origin.host ||
+      (site && site !== 'same-origin' && site !== 'none') ||
+      ((supplied !== undefined || req.method === 'POST') && supplied !== origin.origin)) {
+    return res.sendStatus(403);
+  }
+  next();
+});
 app.use(express.json());
 
 /**
@@ -167,7 +180,7 @@ if (isDev) {
   // In development, use Vite's middleware for HMR and module resolution
   const { createServer: createViteServer } = await import('vite');
   const vite = await createViteServer({
-    server: { middlewareMode: true },
+    server: { middlewareMode: true, cors: false, hmr: { server } },
     appType: 'spa',
     root: 'src'
   });
@@ -178,11 +191,12 @@ if (isDev) {
 }
 
 // Start server
-app.listen(PORT, () => {
+server.listen(PORT, HOST, () => {
+  const base = `http://${HOST}:${server.address().port}`;
   console.log(`\n🚀 Roboflow WebRTC Proxy Server ${isDev ? '(Development)' : '(Production)'}`);
-  console.log(`   Local:    http://localhost:${PORT}`);
-  console.log(`   API:      http://localhost:${PORT}/api/init-webrtc`);
-  console.log(`   Health:   http://localhost:${PORT}/api/health`);
+  console.log(`   Local:    ${base}`);
+  console.log(`   API:      ${base}/api/init-webrtc`);
+  console.log(`   Health:   ${base}/api/health`);
   console.log(`   Serving:  ${isDev ? 'src/ (via Vite)' : 'public/'}\n`);
 
   if (!process.env.ROBOFLOW_API_KEY) {

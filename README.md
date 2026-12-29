@@ -6,9 +6,9 @@ Run a webcam through a Workflow on your own Inference Server. For managed live c
 
 1. [Start your Inference Server](https://docs.roboflow.com/deployment/self-hosted/inference-server) with WebRTC enabled.
 2. Copy `.env.example` to `.env` and set `ROBOFLOW_API_KEY`. The backend connects to `http://localhost:9001` unless you set `ROBOFLOW_SERVER_URL` to your own server.
-3. Run `npm ci && npm run dev` and open http://localhost:3000.
+3. Run `npm ci && npm run dev` and open http://127.0.0.1:3000.
 
-The backend forwards the browser's offer to your server. Video travels over the peer connection. Keep the example local. Before deploying a proxy, require authentication and restrict permitted Workflows.
+The backend forwards the browser's offer to your server. Video travels over the peer connection. The proxy listens only on IPv4 loopback and accepts browser API requests from the app origin. Use the printed URL, including the port. Run it only on a trusted machine because local processes can still make requests. Remote access requires a separate authenticated deployment that restricts permitted Workflows.
 
 ## Integrate the client
 
@@ -73,11 +73,9 @@ videoElement.srcObject = remoteStream;
 Your backend needs to proxy the WebRTC initialization request to the Roboflow inference server while keeping your API key secure.
 
 ```javascript
-import express from 'express';
 import { InferenceHTTPClient } from '@roboflow/inference-sdk';
 
-const app = express();
-app.use(express.json());
+// Register this route after the origin checks and JSON parser in server.js.
 
 app.post('/api/init-webrtc', async (req, res) => {
   const { offer, wrtcParams } = req.body;
