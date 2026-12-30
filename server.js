@@ -8,6 +8,7 @@
 import express from 'express';
 import { createServer } from 'node:http';
 import dotenv from 'dotenv';
+import { installPreviewProxy } from './preview.js';
 import { InferenceHTTPClient } from '@roboflow/inference-sdk';
 
 // Load environment variables
@@ -33,6 +34,7 @@ app.use((req, res, next) => {
   next();
 });
 app.use(express.json());
+installPreviewProxy(app, process.env);
 
 /**
  * POST /api/init-webrtc
@@ -193,9 +195,9 @@ if (isDev) {
 // Start server
 server.listen(PORT, HOST, () => {
   const base = `http://${HOST}:${server.address().port}`;
-  console.log(`\n🚀 Roboflow WebRTC Proxy Server ${isDev ? '(Development)' : '(Production)'}`);
+  console.log(`\n🚀 Roboflow Inference Proxy ${isDev ? '(Development)' : '(Production)'}`);
   console.log(`   Local:    ${base}`);
-  console.log(`   API:      ${base}/api/init-webrtc`);
+  console.log(`   API:      ${base}/api/cloud-streaming`);
   console.log(`   Health:   ${base}/api/health`);
   console.log(`   Serving:  ${isDev ? 'src/ (via Vite)' : 'public/'}\n`);
 

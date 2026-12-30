@@ -1,14 +1,21 @@
-# Self-hosted video with the Roboflow JavaScript SDK
+# Browser video inference with Roboflow
 
-Run a webcam through a Workflow on your own Inference Server. For managed live cameras, use [Cloud Streaming](https://docs.roboflow.com/deployment/roboflow-cloud/cloud-streaming/quickstart). The former hosted Serverless Video Streaming API is deprecated.
+Run a saved Workflow on a browser webcam or a connected camera. The browser publishes and plays video directly with Roboflow. An Express proxy keeps the workspace API key on the server. The former hosted Serverless Video Streaming API is deprecated.
 
-## Run locally
+## Run Cloud Streaming locally
 
-1. [Start your Inference Server](https://docs.roboflow.com/deployment/self-hosted/inference-server) with WebRTC enabled.
-2. Copy `.env.example` to `.env` and set `ROBOFLOW_API_KEY`. The backend connects to `http://localhost:9001` unless you set `ROBOFLOW_SERVER_URL` to your own server.
-3. Run `npm ci && npm run dev` and open http://127.0.0.1:3000.
+1. Install Node.js 22 and run `npm ci`.
+2. Copy `.env.example` to `.env`. Set `ROBOFLOW_API_KEY` to a server-side workspace key, `ROBOFLOW_WORKSPACE` to the workspace slug and `WORKFLOW_SLUG` to a saved Workflow with an image input. Folder-scoped keys cannot publish a temporary webcam.
+3. Optionally set `SOURCE_ID` to a [connected camera ID](https://docs.roboflow.com/deployment/roboflow-cloud/cloud-streaming/connect-a-source#list-registered-sources) and `IMAGE_OUTPUT` to a visualization output name. Without an image output the example shows predictions only.
+4. Run `npm run dev` and open http://127.0.0.1:3000. Choose the source and WebSocket or HTTP polling. Starting a preview uses credits and can trigger Workflow sinks. Click Stop when finished.
 
-The backend forwards the browser's offer to your server. Video travels over the peer connection. The proxy listens only on IPv4 loopback and accepts browser API requests from the app origin. Use the printed URL, including the port. Run it only on a trusted machine because local processes can still make requests. Remote access requires a separate authenticated deployment that restricts permitted Workflows.
+The [browser](src/cloud.js) uses `cloudStreaming.useStream()` and `connectors.withProxyUrl()`. The [server](preview.js) calls `CloudStreamingClient.createPreview()` for the configured Workflow. A browser webcam gets a temporary WHIP publishing grant. A connected camera uses its existing ID. The browser receives a scoped results grant and optional WHEP video grant. Stopping cancels only the example preview and releases its temporary webcam. An idle timer also cleans up if the page disappears.
+
+The server binds to IPv4 loopback and permits one active preview. Run it on a trusted computer. The origin checks and random session IDs do not authenticate users. Before deploying a shared app, authenticate users, authorize their sources and Workflows, store handles per user, limit usage and expire abandoned previews. Never log session IDs, grants or camera URLs.
+
+## Self-hosted WebRTC
+
+Start an [Inference Server](https://docs.roboflow.com/deployment/self-hosted/inference-server) and set `ROBOFLOW_API_KEY` in `.env`. The backend uses `http://localhost:9001` unless you set `ROBOFLOW_SERVER_URL` to your own server. Run `npm run dev` and open http://127.0.0.1:3000/local.html. The following examples apply to that self-hosted page.
 
 ## Integrate the client
 
