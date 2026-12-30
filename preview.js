@@ -26,7 +26,9 @@ export function installPreviewProxy(app, env) {
         })
         .catch((error) => {
           entry.closing = undefined;
-          if (++entry.retries <= 3) expire(entry, 5000);
+          // Keep ownership until cancellation succeeds, even after a long outage.
+          entry.retryDelay = Math.min(entry.retryDelay * 2 || 5000, 60000);
+          expire(entry, entry.retryDelay);
           throw error;
         });
     }
@@ -55,7 +57,7 @@ export function installPreviewProxy(app, env) {
       if (req.body.workflow !== workflow || (sourceId !== undefined && (!camera || sourceId !== camera))) {
         return res.sendStatus(403);
       }
-      active = { sessionId, retries: 0, preview: client.createPreview({ workflow, sourceId, videoOutput }) };
+      active = { sessionId, retryDelay: 0, preview: client.createPreview({ workflow, sourceId, videoOutput }) };
     }
     const entry = active;
     if (!entry || entry.sessionId !== sessionId) {
@@ -69,7 +71,7 @@ export function installPreviewProxy(app, env) {
         return res.sendStatus(502);
       }
     }
-    if (entry.closing) return res.sendStatus(409);
+    if (entry.closing || entry.retryDelay) return res.sendStatus(409);
     if (!['open', 'start', 'results', 'hold', 'watch'].includes(action)) return res.sendStatus(400);
     expire(entry);
     try {

@@ -19,7 +19,7 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "@roboflow/inference-sdk": "github:roboflow/inference-sdk-js#34af4d830d366cd4cafc42cc9525ef5d950598f2",
+    "@roboflow/inference-sdk": "github:roboflow/inference-sdk-js#33ecb4534b73852afbd31fdbc360fb74c8d13a81",
     "dotenv": "^16.3.1",
     "express": "^4.18.2"
   },
