@@ -6,20 +6,35 @@
  */
 
 import express from 'express';
-import cors from 'cors';
+import { createServer } from 'node:http';
 import dotenv from 'dotenv';
+import { installPreviewProxy } from './preview.js';
 import { InferenceHTTPClient } from '@roboflow/inference-sdk';
 
 // Load environment variables
 dotenv.config();
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+export const server = createServer(app);
+const HOST = '127.0.0.1';
+const PORT = Number(process.env.PORT || 3000);
 const isDev = process.env.NODE_ENV !== 'production';
 
 // Middleware
-app.use(cors());
+// Check Host as well as Origin so a foreign hostname cannot rebind to loopback.
+app.use((req, res, next) => {
+  const origin = new URL(`http://${HOST}:${req.socket.localPort}`);
+  const site = req.get('Sec-Fetch-Site');
+  const supplied = req.get('Origin');
+  if (req.get('Host') !== origin.host ||
+      (site && site !== 'same-origin' && site !== 'none') ||
+      ((supplied !== undefined || req.method === 'POST') && supplied !== origin.origin)) {
+    return res.sendStatus(403);
+  }
+  next();
+});
 app.use(express.json());
+installPreviewProxy(app, process.env);
 
 /**
  * POST /api/init-webrtc
@@ -66,7 +81,7 @@ app.post('/api/init-webrtc', async (req, res) => {
     }
 
     // Optional custom server URL
-    const serverUrl = process.env.ROBOFLOW_SERVER_URL;
+    const serverUrl = process.env.ROBOFLOW_SERVER_URL || "http://localhost:9001";
 
     console.log('[Server] Initializing WebRTC worker...');
 
@@ -91,17 +106,12 @@ app.post('/api/init-webrtc', async (req, res) => {
         dataOutputNames: wrtcParams.dataOutputNames,
         workflowParameters: wrtcParams.workflowParameters,
         threadPoolWorkers: wrtcParams.threadPoolWorkers,
-        processingTimeout: wrtcParams.processingTimeout,
-        requestedPlan: wrtcParams.requestedPlan,
-        requestedRegion: wrtcParams.requestedRegion,
         iceServers: wrtcParams.iceServers
       }
     });
 
     console.log('[Server] WebRTC worker initialized:', {
       pipelineId: answer?.context?.pipeline_id,
-      region: wrtcParams.requestedRegion,
-      plan: wrtcParams.requestedPlan
     });
 
     // Return answer to frontend
@@ -148,7 +158,7 @@ app.get('/api/turn-config', async (req, res) => {
       return res.json({ iceServers: [] });
     }
 
-    const serverUrl = process.env.ROBOFLOW_SERVER_URL;
+    const serverUrl = process.env.ROBOFLOW_SERVER_URL || "http://localhost:9001";
 
     const client = InferenceHTTPClient.init({
       apiKey,
@@ -172,7 +182,7 @@ if (isDev) {
   // In development, use Vite's middleware for HMR and module resolution
   const { createServer: createViteServer } = await import('vite');
   const vite = await createViteServer({
-    server: { middlewareMode: true },
+    server: { middlewareMode: true, cors: false, hmr: { server } },
     appType: 'spa',
     root: 'src'
   });
@@ -183,11 +193,12 @@ if (isDev) {
 }
 
 // Start server
-app.listen(PORT, () => {
-  console.log(`\n🚀 Roboflow WebRTC Proxy Server ${isDev ? '(Development)' : '(Production)'}`);
-  console.log(`   Local:    http://localhost:${PORT}`);
-  console.log(`   API:      http://localhost:${PORT}/api/init-webrtc`);
-  console.log(`   Health:   http://localhost:${PORT}/api/health`);
+server.listen(PORT, HOST, () => {
+  const base = `http://${HOST}:${server.address().port}`;
+  console.log(`\n🚀 Roboflow Inference Proxy ${isDev ? '(Development)' : '(Production)'}`);
+  console.log(`   Local:    ${base}`);
+  console.log(`   API:      ${base}/api/cloud-streaming`);
+  console.log(`   Health:   ${base}/api/health`);
   console.log(`   Serving:  ${isDev ? 'src/ (via Vite)' : 'public/'}\n`);
 
   if (!process.env.ROBOFLOW_API_KEY) {

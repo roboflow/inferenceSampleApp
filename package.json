@@ -1,12 +1,13 @@
 {
   "name": "roboflow-webrtc-secure-example",
   "version": "1.0.0",
-  "description": "Secure WebRTC streaming example using Roboflow InferenceJS with backend proxy",
+  "description": "Browser Cloud Streaming and self-hosted WebRTC with an Express preview proxy",
   "type": "module",
   "scripts": {
     "dev": "node server.js",
     "build": "vite build",
-    "start": "NODE_ENV=production node server.js"
+    "start": "NODE_ENV=production node server.js",
+    "test": "node --test server.test.js"
   },
   "keywords": [
     "roboflow",
@@ -18,8 +19,7 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "@roboflow/inference-sdk": "^0.1.7",
-    "cors": "^2.8.5",
+    "@roboflow/inference-sdk": "0.5.0",
     "dotenv": "^16.3.1",
     "express": "^4.18.2"
   },
