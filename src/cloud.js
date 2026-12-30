@@ -1,4 +1,4 @@
-import { cloudStreaming, connectors } from '@roboflow/inference-sdk';
+import { cloudStreaming, connectors, CloudStreamingError } from '@roboflow/inference-sdk';
 
 const $ = (selector) => document.querySelector(selector);
 const status = $('#status');
@@ -52,7 +52,9 @@ async function start() {
     status.textContent =
       error.name === 'AbortError'
         ? 'Stopped'
-        : 'Preview failed. Check the configuration and job in Cloud Streaming. ' + error.name;
+        : error instanceof CloudStreamingError
+          ? error.message
+          : 'Preview failed. Check camera permissions, the proxy configuration and the job in Cloud Streaming.';
   } finally {
     $('video').srcObject = null;
     active = undefined;

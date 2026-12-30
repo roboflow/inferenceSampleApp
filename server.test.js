@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
+import { EventEmitter, once } from 'node:events';
 import test from 'node:test';
 import { request } from 'node:http';
 
@@ -86,21 +86,23 @@ test('the preview route restricts the Workflow, source, owner, actions and retur
     });
   assert.equal((await post('open', { workflow: 'forbidden' })).status, 403);
   assert.equal((await post('open', { sourceId: 'forbidden' })).status, 403);
-  assert.equal((await post('open')).status, 200);
-  assert.equal((await post('open')).status, 409);
-  assert.equal((await post('start', { sessionId: crypto.randomUUID() })).status, 404);
+  const opened = await (await post('open')).json();
+  assert.ok(opened.sessionToken);
+  assert.equal((await post('start', { ...opened, sessionId: crypto.randomUUID() })).status, 403);
   assert.equal((await post('constructor')).status, 400);
   assert.equal(calls.length, 0);
-  assert.deepEqual(await (await post('start')).json(), { jobId: 'owned' });
-  assert.deepEqual(await (await post('watch')).json(), { whepUrl: 'https://example.com/output' });
-  assert.deepEqual(await (await post('results')).json(), { jobId: 'owned', accessToken: 'scoped' });
-  assert.equal((await post('close', { jobId: 'someone-else' })).status, 200);
+  const started = await (await post('start', opened)).json();
+  assert.equal(started.jobId, 'owned');
+  assert.notEqual(started.sessionToken, opened.sessionToken);
+  assert.deepEqual(await (await post('watch', started)).json(), { whepUrl: 'https://example.com/output' });
+  assert.deepEqual(await (await post('results', started)).json(), { jobId: 'owned', accessToken: 'scoped' });
+  assert.equal((await post('close', { ...started, jobId: 'someone-else' })).status, 200);
   assert.equal((await post('close')).status, 200);
   assert.equal(calls.length, 4);
   assert.equal(calls.at(-1), 'https://api.roboflow.com/demo/video-jobs/v1/owned/cancel');
 });
 
-test('cleanup survives a prolonged outage and lets a new preview start after recovery', async (t) => {
+async function replica(t, secret = 'x'.repeat(48)) {
   const { installPreviewProxy } = await import('./preview.js');
   const app = { get() {}, post: t.mock.fn() };
   installPreviewProxy(app, {
@@ -108,39 +110,63 @@ test('cleanup survives a prolonged outage and lets a new preview start after rec
     ROBOFLOW_WORKSPACE: 'demo',
     SOURCE_ID: 'allowed',
     WORKFLOW_SLUG: 'detect',
+    SESSION_SECRET: secret,
   });
   const route = app.post.mock.calls[0].arguments[1];
-  const post = async (sessionId, action) => {
-    const body = { sessionId, action, workflow: 'detect', sourceId: 'allowed' };
-    let status;
-    await route({ body }, {
-      set() {},
-      json() { status = 200; },
-      sendStatus(code) { status = code; },
-    });
-    return status;
+  return async (body, response = new EventEmitter()) => {
+    const result = {};
+    response.set = (headers) => {
+      assert.equal(headers['Cache-Control'], 'no-store');
+      return response;
+    };
+    response.status = (status) => {
+      result.status = status;
+      return response;
+    };
+    response.json = (data) => {
+      result.body = data;
+    };
+    await route({ body }, response);
+    return result;
   };
-  const original = crypto.randomUUID();
-  const next = crypto.randomUUID();
-  let cancellations = 0;
+}
+
+test('fresh processes sharing a secret can route each step without a global preview lock', async (t) => {
+  const calls = [];
   t.mock.method(globalThis, 'fetch', async (url) => {
+    calls.push(url);
     if (url.endsWith('/jobs')) return Response.json({ job: { id: 'owned' } });
-    assert.ok(url.endsWith('/owned/cancel'));
-    return ++cancellations <= 5 ? new Response(null, { status: 503 }) : Response.json({});
+    return new Response(null, { status: 403 });
   });
-  t.mock.method(console, 'error', () => {});
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-  assert.equal(await post(original, 'open'), 200);
-  assert.equal(await post(original, 'start'), 200);
-  assert.equal(await post(original, 'close'), 502);
-  for (const seconds of [5, 10, 20, 40, 60]) {
-    assert.equal(await post(next, 'open'), 409);
-    assert.equal(await post(original, 'hold'), 409);
-    t.mock.timers.tick(seconds * 1000);
-    await new Promise((resolve) => setImmediate(resolve));
-  }
-  assert.equal(cancellations, 6);
-  assert.equal(await post(next, 'open'), 200);
-  assert.equal(await post(next, 'start'), 200);
-  assert.equal(await post(next, 'close'), 200);
+  const sessionId = crypto.randomUUID();
+  const request = { sessionId, action: 'open', workflow: 'detect', sourceId: 'allowed' };
+  const opened = await (await replica(t))(request);
+  const start = { sessionId, action: 'start', ...opened.body };
+  assert.equal((await (await replica(t, 'y'.repeat(48)))(start)).status, 403);
+  const started = await (await replica(t))(start);
+  assert.equal(started.body.jobId, 'owned');
+  const close = await (await replica(t))({ sessionId, action: 'close', ...started.body });
+  assert.equal(close.status, 403);
+  assert.equal(calls.length, 2);
+  assert.equal((await (await replica(t))({ ...request, sessionId: crypto.randomUUID() })).status, 200);
+});
+
+test('disconnect during start cancels the job once without writing to a destroyed response', async (t) => {
+  const route = await replica(t);
+  const sessionId = crypto.randomUUID();
+  const opened = await route({ sessionId, action: 'open', workflow: 'detect', sourceId: 'allowed' });
+  const response = new EventEmitter();
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    calls.push(url);
+    if (url.endsWith('/jobs')) {
+      response.destroyed = true;
+      response.emit('close');
+      return Response.json({ job: { id: 'owned' } });
+    }
+    return new Response(null, { status: 204 });
+  });
+  assert.deepEqual(await route({ sessionId, action: 'start', ...opened.body }, response), {});
+  assert.equal(calls.length, 2);
+  assert.ok(calls[1].endsWith('/owned/cancel'));
 });

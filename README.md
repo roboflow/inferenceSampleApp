@@ -9,9 +9,19 @@ Run a saved Workflow on a browser webcam or a connected camera. The browser publ
 3. Optionally set `SOURCE_ID` to a [connected camera ID](https://docs.roboflow.com/deployment/roboflow-cloud/cloud-streaming/connect-a-source#list-registered-sources) and `IMAGE_OUTPUT` to a visualization output name. Without an image output the example shows predictions only.
 4. Run `npm run dev` and open http://127.0.0.1:3000. Choose the source and WebSocket or HTTP polling. Starting a preview uses credits and can trigger Workflow sinks. Click Stop when finished.
 
-The [browser](src/cloud.js) uses `cloudStreaming.useStream()` and `connectors.withProxyUrl()`. The [server](preview.js) calls `CloudStreamingClient.createPreview()` for the configured Workflow. A browser webcam gets a temporary WHIP publishing grant. A connected camera uses its existing ID. The browser receives a scoped results grant and optional WHEP video grant. Stopping cancels only the example preview and releases its temporary webcam. An idle timer also cleans up if the page disappears. If cancellation fails, keep the server running. It retries after five seconds, doubling the delay up to one minute. New previews wait for cleanup to succeed.
+Open **http://127.0.0.1:3000** exactly. The server checks Host and Origin to protect the loopback demo. The `localhost` alias returns 403. Use a browser with WebRTC and `AbortSignal.any()`.
 
-The server binds to IPv4 loopback and permits one active preview. Run it on a trusted computer. The origin checks and random session IDs do not authenticate users. Before deploying a shared app, authenticate users, authorize their sources and Workflows, store handles per user, limit usage and expire abandoned previews. Never log session IDs, grants or camera URLs.
+The [browser](src/cloud.js) uses `cloudStreaming.useStream()` and `connectors.withProxyUrl()`. The [server](preview.js) delegates request routing, signed session tokens and cleanup to `CloudStreamingClient.createPreviewHandler()`. A webcam publishes directly with WHIP. A connected camera uses its existing ID. The browser receives scoped prediction and optional WHEP grants.
+
+Stop cancels the preview and releases its temporary webcam. The SDK retries transient cleanup failures. If cancellation fails, check the job in Cloud Streaming. Abandoned previews can incur charges until their leases expire. Connected-camera previews without playback may expire after about ten minutes.
+
+### Adapting the loopback demo
+
+Run this demo only on a trusted machine. The fixed demo owner and origin check do not authenticate users. Before deploying:
+
+- Authenticate every request and replace `loopback-demo` with the signed-in user's tenant-scoped ID. Check their Workflow and camera permissions in `authorize`. Enforce CSRF protection and usage limits in the application.
+- Generate a dedicated `SESSION_SECRET` with `openssl rand -hex 32`. Keep it separate from your workspace API key. Share it across instances of the same app. Without it, the local example generates a temporary secret that changes on restart.
+- Never log session tokens, grants or camera URLs. The proxy is stateless. Use shared application storage if you require immediate revocation or strict per-user concurrency limits.
 
 ## Self-hosted WebRTC
 
